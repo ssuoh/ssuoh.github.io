@@ -56,6 +56,18 @@ const UI = (() => {
     q.fillStyle = '#123f2d'; q.fillRect(0, 0, W, H); q.fillStyle = '#17523b'; for (let y = 0; y < H; y += 24) for (let x = y / 24 % 2 * 24; x < W; x += 48) q.fillRect(x, y, 24, 24); q.fillStyle = '#0e3324ee'; q.fillRect(30, 30, W - 60, H - 60); q.strokeStyle = '#f0c040'; q.lineWidth = 6; q.strokeRect(24, 24, W - 48, H - 48); q.lineWidth = 2; q.strokeRect(36, 36, W - 72, H - 72);
     return { c, q, W, H, T, F };
   }
+  // 公開ページのQRコード(29×29、1行ずつ16進)。INFO.url を変えたら作り直す
+  const QR = '1fde1f7f 10531441 1745c65d 1757fe5d 174e325d 104b0e41 1fd5557f 1b0e00 16ed4c4b f9156f1 1eea1d56 10018071 1ec888c 7ade247 fe74fa7 b8261f2 1bd5449a a2252e 15d3ec24 63ee9e4 87dcdfc 1c151f 1fd85b5a 1052e519 17470df7 1755b199 17599425 104eb3ea 1fd007aa'.split(' ').map(x => parseInt(x, 16));
+  // 1枚絵の下に入れる「遊んでみる」の帯
+  function invite({ q, W, H, T }) {
+    const y = H - 224, z = 4, x = 66; q.fillStyle = '#fffdf4'; q.fillRect(50, y, W - 100, 170); q.fillStyle = '#10141c'; QR.forEach((r, j) => { for (let i = 0; i < 29; i++) if (r >> 28 - i & 1) q.fillRect(x + (i + 4) * z, y + 11 + (j + 4) * z, z, z); });
+    T('麻雀で魔王を倒すRPG', x + 164, y + 42, 32, '#8a1f18'); T('無料・スマホですぐ遊べる', x + 164, y + 86, 26, '#1c2430'); T(INFO.url.replace(/^https:\/\/|\/$/g, ''), x + 164, y + 130, 22, '#1c2430');
+  }
+  // 画像を そのまま送れる端末なら 送る関数を返す
+  function sender(url, name, text) {
+    const file = new File([Uint8Array.from(atob(url.split(',')[1]), k => k.charCodeAt(0))], name, { type: 'image/png' }); try { if (!navigator.canShare || !navigator.canShare({ files: [file] })) return null; } catch (e) { return null; }
+    return async say => { try { await navigator.share({ files: [file], text }); } catch (x) { if (x.name !== 'AbortError') say('ここでは 共有を開けません。上の絵を 長押しして保存してください。'); } };
+  }
   const cardImg = (url, alt) => `<p>絵を 長押しすると、保存や共有ができます。</p><img class="cardimg" src="${url}" alt="${alt}">`;
   const copier = (b, t, say) => { t.onfocus = () => t.select(); b.addEventListener('click', async e => { e.stopPropagation(); let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch (x) { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); try { ok = document.execCommand('copy'); } catch (y) { /* 手で選んでもらう */ } } say(ok ? 'コピーしました。' : 'コピーできませんでした。上の文字を長押しして 全選択してください。'); }); };
   const bar = (v, m, c = '') => `<div class="bar ${c} ${!c && v / m < .3 ? 'low' : ''}"><i style="width:${Math.max(0, Math.min(100, v / m * 100))}%"></i></div>`;
@@ -63,5 +75,5 @@ const UI = (() => {
   // 思わぬ不具合のとき、だまって止まらない
   let told = false; const oops = () => { if (told) return; told = true; const d = document.createElement('div'); d.className = 'oops'; d.innerHTML = '<span>不具合が起きました。動かないときは 読みこみ直してください。最後のセーブから続けられます。</span><button>読みこみ直す</button><button>とじる</button>'; const b = d.querySelectorAll('button'); b[0].onclick = () => location.reload(); b[1].onclick = () => { d.remove(); told = false; }; $('#app').append(d); };
   addEventListener('error', e => { if (e.error) oops(); }); addEventListener('unhandledrejection', oops);
-  return { say, pick, info, ask, tile, pickTile, board, cardImg, copier, bar, fade, open, shut, keys, isOk, isNo, busy: () => depth > 0 };
+  return { say, pick, info, ask, tile, pickTile, board, invite, sender, cardImg, copier, bar, fade, open, shut, keys, isOk, isNo, busy: () => depth > 0 };
 })();

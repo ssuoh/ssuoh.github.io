@@ -190,13 +190,16 @@ const GAME = (() => {
     if (i === 0) await card();
   }
   async function card() { // 自慢するための1枚絵
-    const { c, q, W, T, F } = UI.board(), R = S.rec, h = S.roster.hero;
+    const O = UI.board(1156), { c, q, W, T, F } = O, R = S.rec, h = S.roster.hero;
     T(`${INFO.title} じまん札`, W / 2, 76, 28, '#f0c040', 'center'); T(rank(), W / 2, 142, 58, '#fffdf4', 'center'); T(`${h.name}　レベル${h.lv}`, W / 2, 200, 30, '#fbf3dc', 'center');
     S.active.forEach((j, i) => { const f = SPR.face(j); q.drawImage(f, W / 2 - 280 + i * 144, 232, 128, 128 * f.height / f.width); });
     D.TRIALS.forEach((t, i) => { const x = 62 + i % 2 * 305, y = 412 + (i / 2 | 0) * 54, on = R.trials[t.id]; q.fillStyle = on ? '#f0c040' : '#2c5a46'; q.fillRect(x, y - 21, 290, 42); q.font = `20px ${F}`; q.fillStyle = on ? '#3a1a08' : '#8fb8a4'; q.textAlign = 'left'; q.fillText(D.CONDS[t.cond].name.replace('であがる', ''), x + 10, y, 194); q.textAlign = 'right'; q.fillText('★'.repeat(t.star), x + 282, y); });
     T('役満手帳', 62, 704, 24, '#f0c040'); const ys = D.YAKUMAN.filter(y => R.yakuman[y]).map(y => `${y}×${R.yakuman[y]}`); T(ys.slice(0, 5).join('　') || 'これから', 62, 740, 24); if (ys.length > 5) T(ys.slice(5, 9).join('　') + (ys.length > 9 ? '　ほか' : ''), 62, 774, 24);
     T('最高のあがり', 62, 816, 24, '#f0c040'); T(R.best ? `${R.best.label} ${R.best.pts}点` : 'これから', 62, 850, 26); T(`${S.flags.y_haru ? '裏面「夜の卓」突破　' : S.flags.end ? '魔王テンホウ 討伐ずみ　' : ''}プレイ時間 ${clock()}`, W / 2, 896, 22, '#a8d0bc', 'center');
-    await UI.info('じまん札', UI.cardImg(c.toDataURL('image/png'), 'じまん札'));
+    UI.invite(O); const url = c.toDataURL('image/png'), words = `${INFO.title} じまん札\n称号「${rank()}」 ${h.name} レベル${h.lv}${R.best ? `\n最高のあがり ${R.best.label} ${R.best.pts}点` : ''}\n${INFO.url}`, send = UI.sender(url, 'jiman.png', words);
+    await UI.pick('じまん札', [...(send ? [{ label: '画像を共有・保存' }] : []), { label: '文字とURLをコピー' }], { wide: 1, close: 'とじる', html: `${UI.cardImg(url, 'じまん札')}<textarea id="code" readonly aria-label="じまん札の文字" style="height:auto" rows="4">${esc(words)}</textarea><p id="cst" role="status" style="font-size:14px;min-height:22px;margin-top:6px"></p>`, init: d => {
+      const say = m => { d.querySelector('#cst').textContent = m; }; UI.copier(d.querySelector(`[data-i="${send ? 1 : 0}"]`), d.querySelector('#code'), say); if (send) d.querySelector('[data-i="0"]').addEventListener('click', e => { e.stopPropagation(); send(say); });
+    } });
   }
   const tell = l => [].concat(l).map(t => t.replaceAll('{h}', S.roster.hero.name));
   // 仲間の会話: いっしょに旅している3人だけが話す
@@ -382,7 +385,7 @@ const GAME = (() => {
     ['1巡の流れ', () => '<p>1枚引いて、いらない牌を1枚捨てる。これを くり返して 手をそろえます。</p><p>最後の1枚を 自分で引けば「ツモ」、敵が捨てれば「ロン」。どちらも ボタンが出たら押すだけです。</p><p>黄色い点の牌を捨てていけば、自然に 手が進みます。</p>'],
     ['役がひとつ必要', () => `<p>あがるには「役」が 最低ひとつ いります。いちばん簡単なのは「リーチ」。</p><p>ポンやチーをせずに あと1枚まで進むと、リーチのボタンが出ます。迷ったら 押してみましょう。</p><p>まずは「鳴かない」をオンにして、リーチだけを ねらうのが おすすめです。</p>`]];
   g.lesson = async () => { for (let i = 0; i < LESSON.length; i++) await UI.info(`はじめての麻雀 ${i + 1}/${LESSON.length}　${LESSON[i][0]}`, LESSON[i][1](), { close: i < LESSON.length - 1 ? 'つぎへ' : 'わかった' }); };
-  const about = () => UI.info('このゲームについて', '<p>麻雀で戦う RPGです。無料で遊べます。お金や景品を かけるものではありません。</p><p>セーブと設定は この端末のブラウザの中だけに保存します。遊んだ内容を 外へ送ることはありません。</p><p>絵と音楽は、牌の絵をのぞき このゲームのために作ったものです。牌の絵は FluffyStuff「riichi-mahjong-tiles」(CC0 1.0)を使っています。</p><p>文字は DotGothic16(The DotGothic16 Project Authors)を、SIL Open Font License 1.1 にもとづいて使っています。<br><a href="fonts/OFL-DotGothic16.txt" target="_blank" rel="noopener">DotGothic16の使用許諾</a></p><p>作者 ' + INFO.author + '</p>');
+  const about = () => UI.pick('このゲームについて', [{ label: '友だちに すすめる', sub: 'ゲームのURLを 送る' }], { wide: 1, close: 'とじる', init: d => { const b = d.querySelector('[data-i="0"]'), sub = b.querySelector('.sub'); b.addEventListener('click', async e => { e.stopPropagation(); const text = `${INFO.title} 麻雀で魔王を倒すRPG。無料・スマホですぐ遊べる`; if (navigator.share) { try { await navigator.share({ title: INFO.title, text, url: INFO.url }); return; } catch (x) { if (x.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(`${text}\n${INFO.url}`); sub.textContent = 'コピーしました'; } catch (x) { sub.textContent = INFO.url; } }); }, html: '<p>麻雀で戦う RPGです。無料で遊べます。お金や景品を かけるものではありません。</p><p>セーブと設定は この端末のブラウザの中だけに保存します。遊んだ内容を 外へ送ることはありません。</p><p>絵と音楽は、牌の絵をのぞき このゲームのために作ったものです。牌の絵は FluffyStuff「riichi-mahjong-tiles」(CC0 1.0)を使っています。</p><p>文字は DotGothic16(The DotGothic16 Project Authors)を、SIL Open Font License 1.1 にもとづいて使っています。<br><a href="fonts/OFL-DotGothic16.txt" target="_blank" rel="noopener">DotGothic16の使用許諾</a></p><p>作者 ' + INFO.author + '</p>' });
 
   // ---- 題名・はじまり・おわり
   function drawTitle() {

@@ -61,21 +61,21 @@ const RTA = (() => {
   const best = () => runs().find(x => !x.old);
   const day = x => { const d = new Date(x.t0 + x.t); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; }, boon = x => x.boons.map(b => DATA.BOONS.find(q => q.id === b).name).join('・');
   const tail = x => `戦闘${x.win + x.lose}回 全滅${x.lose}回 中断${x.cut}回`;
-  const text = x => [`${INFO.title} RTA${x.old ? '(前のきまり)' : ''}`, `記録 ${fmt(x.t)}`, ...LEGS.map((l, i) => `${l[1]} ${fmt(x.sp[i])}`), tail(x), `${x.name} レベル${x.lv} / ${x.party.slice(1).map(j => DATA.JOBS[j].name).join('・')}`, ...(x.old ? [] : [`旅支度 ${boon(x)}`]), day(x), ...(x.old ? [] : [`挑戦番号 ${x.id}`, `証明コード ${x.code}`])].join('\n');
+  const text = x => [`${INFO.title} RTA${x.old ? '(前のきまり)' : ''}`, INFO.url, `記録 ${fmt(x.t)}`, ...LEGS.map((l, i) => `${l[1]} ${fmt(x.sp[i])}`), tail(x), `${x.name} レベル${x.lv} / ${x.party.slice(1).map(j => DATA.JOBS[j].name).join('・')}`, ...(x.old ? [] : [`旅支度 ${boon(x)}`]), day(x), ...(x.old ? [] : [`挑戦番号 ${x.id}`, `証明コード ${x.code}`])].join('\n');
   function card(x, top) {
-    const { c, q, W, H, T } = UI.board(1200); T(`${INFO.title} RTA`, W / 2, 76, 28, '#f0c040', 'center'); T(fmt(x.t), W / 2, 158, 92, '#fffdf4', 'center'); T(x.old ? '前のきまりの記録' : top ? '自己ベスト' : '魔王テンホウ 討伐', W / 2, 226, 26, '#f0c040', 'center');
+    const O = UI.board(1390), { c, q, W, T } = O; T(`${INFO.title} RTA`, W / 2, 76, 28, '#f0c040', 'center'); T(fmt(x.t), W / 2, 158, 92, '#fffdf4', 'center'); T(x.old ? '前のきまりの記録' : top ? '自己ベスト' : '魔王テンホウ 討伐', W / 2, 226, 26, '#f0c040', 'center');
     x.party.forEach((j, i) => { const f = SPR.face(j); q.drawImage(f, W / 2 - 280 + i * 144, 258, 128, 128 * f.height / f.width); }); T(`${x.name}　レベル${x.lv}`, W / 2, 420, 28, '#fbf3dc', 'center'); if (!x.old) T(`旅支度　${boon(x)}`, W / 2, 462, 24, '#fbf3dc', 'center');
     LEGS.forEach((l, i) => { const y = 530 + i * 78, w = x.sp[i] - (i ? x.sp[i - 1] : 0); q.fillStyle = i === 3 ? '#8a1f18' : '#2c5a46'; q.fillRect(62, y - 32, W - 124, 64); T(l[1], 84, y, 30); q.textAlign = 'right'; q.font = '32px "DotGothic16",sans-serif'; q.fillText(fmt(x.sp[i]), W - 84, y); q.font = '20px "DotGothic16",sans-serif'; q.fillStyle = '#a8d0bc'; q.fillText('+' + fmt(w), W - 290, y); });
     T(tail(x).replaceAll(' ', '　'), W / 2, 842, 26, '#fbf3dc', 'center'); T(`${day(x)}　作者 ${INFO.author}`, W / 2, 884, 22, '#a8d0bc', 'center');
     if (!x.old) { q.fillStyle = '#fbf3dc'; q.fillRect(56, 916, W - 112, 232); T(`証明コード　挑戦番号 ${x.id}`, W / 2, 946, 22, '#8a1f18', 'center'); const g = x.code.split('-'); for (let i = 0; i < g.length; i += 5) T(g.slice(i, i + 5).join('-') + (i + 5 < g.length ? '-' : ''), W / 2, 986 + i / 5 * 38, 30, '#1c2430', 'center'); }
-    return c;
+    UI.invite(O); return c;
   }
   async function view(x, note = '') {
     if (document.fonts) await document.fonts.ready; const b = best(), c = card(x, b && b.id === x.id), url = c.toDataURL('image/png'), s = text(x);
-    const file = new File([Uint8Array.from(atob(url.split(',')[1]), k => k.charCodeAt(0))], 'rta.png', { type: 'image/png' }); let can = false; try { can = !!navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { /* 使えない環境 */ }
+    const can = UI.sender(url, 'rta.png', s);
     await UI.pick('RTAの記録', [...(can ? [{ label: '画像を共有・保存' }] : []), { label: '文字をコピー' }], { wide: 1, close: 'とじる', html: `${note}${UI.cardImg(url, 'RTAの記録')}<textarea id="code" readonly aria-label="記録の文字" style="height:auto" rows="13">${esc(s)}</textarea><p id="cst" style="font-size:14px;min-height:22px;margin-top:6px"></p>`, init: d => {
       const say = m => { d.querySelector('#cst').textContent = m; }; UI.copier(d.querySelector(`[data-i="${can ? 1 : 0}"]`), d.querySelector('#code'), say);
-      if (can) d.querySelector('[data-i="0"]').addEventListener('click', async e => { e.stopPropagation(); try { await navigator.share({ files: [file] }); } catch (x) { if (x.name !== 'AbortError') say('ここでは 共有を開けません。上の絵を 長押しして保存してください。'); } });
+      if (can) d.querySelector('[data-i="0"]').addEventListener('click', e => { e.stopPropagation(); can(say); });
     } });
   }
   async function verify() {
