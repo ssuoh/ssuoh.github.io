@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ドラドラクエスト</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="description" content="麻雀で戦うドット絵RPG。敵ごとの条件を満たしてあがれ! スマホのブラウザで無料で遊べます。">
+<meta name="theme-color" content="#0a2a1e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ドラドラクエスト">
+<meta property="og:description" content="麻雀で戦うドット絵RPG。敵ごとの条件を満たしてあがれ! スマホのブラウザで無料で遊べます。">
+<meta property="og:url" content="https://ssuoh.github.io/dora-dora-quest/">
+<meta property="og:image" content="https://ssuoh.github.io/dora-dora-quest/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="map" aria-label="地図"></canvas>
+  <div id="hud" hidden><div id="place"></div><div class="rb"><span class="rt"></span><span class="rn"></span></div><button id="bMenu">メニュー</button></div>
+  <div id="pad" hidden>
+    <div id="dpad"><button data-d="1" aria-label="上">▲</button><button data-d="2" aria-label="左">◀</button><button data-d="3" aria-label="右">▶</button><button data-d="0" aria-label="下">▼</button></div>
+    <button id="bA">しらべる</button>
+  </div>
+  <div id="battle" hidden></div>
+  <div id="title"><canvas id="tcv"></canvas><div class="tt"><h1>ドラドラクエスト</h1><p>三つの宝珠と 魔王テンホウ</p></div><div id="tmenu"></div><div class="by">作者 suoh</div></div>
+  <div id="layer"></div>
+  <div id="fade"></div>
+</div>
+<script src="mahjong.js"></script>
+<script src="data.js"></script>
+<script src="story.js"></script>
+<script src="battle.js"></script>
+<script src="tiles.js"></script>
+<script src="sprites.js"></script>
+<script src="map.js"></script>
+<script src="audio.js"></script>
+<script src="ui.js"></script>
+<script src="battleui.js"></script>
+<script src="rta.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
