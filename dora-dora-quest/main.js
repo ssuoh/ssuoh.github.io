@@ -13,12 +13,20 @@ const GAME = (() => {
   // ---- セーブ
   const pack = () => ({ v: 1, active: S.active, roster: S.roster, gold: S.gold, items: S.items, bag: S.bag, flags: S.flags, opened: S.opened, town: S.town, visited: S.visited, hints: S.hints, time: S.time, rec: S.rec, art: 1, pos: [map ? map.id : 'east', P.x, P.y, P.d] });
   const slot = rta => KEY + (rta ? 'r' : ''); // RTAは ふだんのセーブと別に残す
-  const save = () => { if (S) try { const s = JSON.stringify(pack()); localStorage.setItem(slot(S.rta), S.rta ? RTA.seal(S.rta.id + s) + s : s); } catch (e) { S.nosave = true; } };
+  // 自動セーブ: 書いたあとに読みもどして確かめる。show なら 画面のすみに知らせる
+  const save = show => {
+    if (!S || S.stale) return false; let ok = false;
+    try { const s = JSON.stringify(pack()), k = slot(S.rta), v = S.rta ? RTA.seal(S.rta.id + s) + s : s; localStorage.setItem(k, v); ok = localStorage.getItem(k) === v; } catch (e) { /* 保存できない環境 */ }
+    S.nosave = !ok; const el = $('#sv'); el.classList.toggle('bad', !ok); if (!ok) el.textContent = '保存できません'; else if (show === true) { el.textContent = 'セーブしました'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); } return ok;
+  };
+  const OLD = KEY + 'p', about1 = o => `${o.roster.hero.name} レベル${o.roster.hero.lv}　${o.pos[0] === 'world' ? '旅の途中' : MAPS.RAW[o.pos[0]].name}　${clock(o)}`;
+  const keepOld = () => { try { const s = localStorage.getItem(KEY); if (s) localStorage.setItem(OLD, s); } catch (e) { /* 予備は残せるときだけ */ } }; // 上書きの前に ひとつ前を残す
+  const loadOld = () => { try { return check(JSON.parse(localStorage.getItem(OLD))); } catch (e) { return null; } };
   const saveSet = () => { try { localStorage.setItem(KEY + 's', JSON.stringify(S && S.rta ? { ...g.set, easy: easy0 } : g.set)); } catch (e) { /* 保存できない環境 */ } };
   const load = rta => { try { let s = localStorage.getItem(slot(rta)); if (rta) { if (RTA.seal(rta.id + s.slice(24)) !== s.slice(0, 24)) return null; s = s.slice(24); } return check(JSON.parse(s)); } catch (e) { return null; } };
   const sum = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
   const toCode = () => { const s = JSON.stringify(pack()), b = btoa(String.fromCharCode(...new TextEncoder().encode(s))); return 'MJ1.' + b + '.' + sum(b); };
-  function fromCode(c) { try { const [h, b, k] = c.replace(/\s/g, '').split('.'); if (h !== 'MJ1' || sum(b) !== k) return null; return check(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), x => x.charCodeAt(0))))); } catch (e) { return null; } }
+  function fromCode(c) { try { const l = LINK.find(c); if (l) return check(JSON.parse(l)); const [h, b, k] = c.replace(/\s/g, '').split('.'); if (h !== 'MJ1' || sum(b) !== k) return null; return check(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), x => x.charCodeAt(0))))); } catch (e) { return null; } }
   // 読みこんだ記録は形を確かめて使う
   function check(o) {
     if (!o || o.v !== 1 || !Array.isArray(o.active) || o.active.length !== 4 || !o.roster || o.active.some(j => !Object.hasOwn(D.JOBS, j))) return null;
@@ -99,7 +107,7 @@ const GAME = (() => {
   }
   let steps = 0;
   function arrive() {
-    if (++steps % 12 === 0) save(); const c = map.g[P.y][P.x];
+    if (++steps % 5 === 0) save(); const c = map.g[P.y][P.x];
     if (map.id === 'world') { const k = Object.keys(MAPS.PLACE).find(k => MAPS.PLACE[k][0] === P.x && MAPS.PLACE[k][1] === P.y); if (k) return go(MAPS.PLACES[k].to, null, 'in'); }
     else if (map.town) { if (map.gate[0] === P.x && map.gate[1] === P.y) return leave(); }
     else if (c === '<') return map.prev ? go(map.prev, '>') : map.th === 'night' ? go('castle1', [6, 13]) : leave(); else if (c === '>') return go(map.next, '<');
@@ -128,7 +136,7 @@ const GAME = (() => {
     map = MAPS.get(id, S.flags); let x, y; if (Array.isArray(at)) [x, y] = at; else if (map.town) [x, y] = [map.gate[0], map.gate[1] + (map.gate[1] ? -1 : 1)]; else [x, y] = map.stairs[at || '<'];
     if (!map.g[y] || !map.g[y][x] || MAPS.SOLID.has(map.g[y][x])) { if (id !== S.town || at) return enter(S.town); }
     Object.assign(P, { x, y, px: x, py: y, t: 1, d: map.town ? (map.gate[1] ? 1 : 0) : P.d }); trail = []; path = null; held = null; spawn(); calm = now + 1200;
-    document.body.classList.toggle('ura', map.th === 'night'); if (map.town) { S.town = id; S.visited[id] = 1; } $('#place').textContent = map.id === 'world' ? { east: '東の野', south: '南の野', west: '西の野', volcano: '火山のふもと', castle: '北の島' }[MAPS.region(x, y)] : map.name; SND.bgm(map.bgm); resize(); save();
+    document.body.classList.toggle('ura', map.th === 'night'); if (map.town) { S.town = id; S.visited[id] = 1; } $('#place').textContent = map.id === 'world' ? { east: '東の野', south: '南の野', west: '西の野', volcano: '火山のふもと', castle: '北の島' }[MAPS.region(x, y)] : map.name; SND.bgm(map.bgm); resize(); save(!!S.time);
   }
   async function go(id, at, how) { busy = true; if (id !== 'world' || !map.town) SND.fx('stairs'); await UI.fade(() => enter(id, how ? null : at)); busy = false; if (map.id === 'world') await g.hint('world'); if (map.boss && map.th !== 'night' && !S.flags[map.flag]) await g.hint('spring'); if (map.rule) await ruleIn(); if (map.id === 'tower2' && !S.flags.haku && S.hints.kuro && !window.__nohint && once('tower2')) { busy = true; await tale(STORY.tower2); busy = false; } if (map.id === 'hall') await g.hint('hall'); }
   async function ruleIn() { const R = D.RULES[map.rule], k = 'r_' + map.rule; if (S.rta || S.hints[k] || window.__nohint) return; S.hints[k] = 1; busy = true; const w = party().find(m => m.job === R.job); await UI.say(w ? [...R.in, `${w.name}が いるから ここは大丈夫だ!`] : R.in); busy = false; }
@@ -143,7 +151,7 @@ const GAME = (() => {
       else if (c === 'Q') await spot(map.spots.find(q => q.x === x && q.y === y)); else if (c === 'H') await trial(stoneAt(x, y));
       else if (c === 'o') { if (map.town) await UI.say('すんだ水が わき出ている。'); else { healAll(); RTA.rest(); SND.fx('heal'); await UI.say('いやしの泉だ。全員の HPとMPが 全快した!'); if (map.boss && !S.flags[map.flag] && !S.hints['f_' + map.id]) { S.hints['f_' + map.id] = 1; await night('泉のそばで 火をおこして、ひと息ついた。'); } save(); } }
       else if (c === 'I') await inn(); else if (c === 'S') await shop('S'); else if (c === 'T') await shop('T'); else if (c === 'G') await guild();
-    } finally { busy = false; }
+    } finally { busy = false; save(); }
   }
   const healAll = () => { for (const j in S.roster) { const m = S.roster[j], s = B.stats(m); m.hp = s.hp; m.mp = s.mp; } };
   async function chest(i) {
@@ -214,8 +222,8 @@ const GAME = (() => {
     const id = map.boss, flag = map.flag, L = STORY.boss[id];
     if (id === 'b_tenho' && !S.hints.t_last) { S.hints.t_last = 1; await talk('last'); }
     await tale(tell(L[0])); if (id === 'b_tenho' && hall()) await tale(STORY.saintBoss); const r = await battle([id], map.th, true); if (r !== 'win') return;
-    await tale(tell(L[1])); const was = S.flags.end; if (!S.rta && id[0] === 'b' && !(id === 'b_tenho' && was)) await kuro(id.slice(2)); S.flags[flag] = 1; save(); if (id === 'y_haru') return uraEnding(); if (id[0] === 'y') { healAll(); return save(); } if (S.rta && id === 'b_tenho') return goalIn(); if (id === 'b_tenho') { if (!was) return ending(); }
-    const at = map.at; await UI.fade(() => enter('world', [MAPS.PLACE[at][0], MAPS.PLACE[at][1]])); await talk(flag); if (flag === 'haku') await tale('都の王に 知らせに行こう。'); if (flag === 'chun') await tale(['北に 魔王城が見える。準備をととのえて 向かおう。', '火口と 發の森の奥に、ただならぬ気配が もどっている。\n最強の武器を守る 番人が 目をさましたようだ。']);
+    const was = S.flags.end; S.flags[flag] = 1; save(); await tale(tell(L[1])); if (!S.rta && id[0] === 'b' && !(id === 'b_tenho' && was)) await kuro(id.slice(2)); save(); if (id === 'y_haru') return uraEnding(); if (id[0] === 'y') { healAll(); return save(); } if (S.rta && id === 'b_tenho') return goalIn(); if (id === 'b_tenho') { if (!was) return ending(); }
+    const at = map.at; await UI.fade(() => enter('world', [MAPS.PLACE[at][0], MAPS.PLACE[at][1]])); await talk(flag); if (flag === 'haku') await tale(['都の王に 知らせに行こう。', '(進みぐあいは 自動で保存されています。メニューの「セーブ」から 続きのリンクを残すと もっと安心です)']); if (flag === 'chun') await tale(['北に 魔王城が見える。準備をととのえて 向かおう。', '火口と 發の森の奥に、ただならぬ気配が もどっている。\n最強の武器を守る 番人が 目をさましたようだ。']);
   }
   async function guardFight() {
     const [id, prize] = map.guard, E = D.ENEMIES[id], q = D.gear[prize]; if (await UI.pick(E.name, [{ label: '挑む' }], { close: 'やめておく', html: `<p>主のいた場所に 古い像が すわっている。そのひざの上で「${q.name}」が 光っている。</p><p>この番人は 場の牌をよく読み、守りも 打点も考えて 打ってくる。魔王に おとらない 手ごわさだ。</p>` }) !== 0) return;
@@ -238,7 +246,7 @@ const GAME = (() => {
   }
   // ---- 戦闘と結果
   async function battle(ids, th, boss, tr = null, solo = null) {
-    busy = true; SND.fx('encounter'); const back = map.bgm; await UI.fade(() => { SND.bgm(ids[0] === 'y_haru' ? 'haru' : boss ? 'boss' : 'battle'); }); if (solo) { crew = [solo]; const s = B.stats(solo); solo.hp = s.hp; solo.mp = s.mp; } const ui = new BattleUI(g, th, boss), P4 = party(), main = ids[0] === map.boss;
+    save(); busy = true; SND.fx('encounter'); const back = map.bgm; await UI.fade(() => { SND.bgm(ids[0] === 'y_haru' ? 'haru' : boss ? 'boss' : 'battle'); }); if (solo) { crew = [solo]; const s = B.stats(solo); solo.hp = s.hp; solo.mp = s.mp; } const ui = new BattleUI(g, th, boss), P4 = party(), main = ids[0] === map.boss;
     const b = new B.Battle({ party: P4, enemies: ids, ui, boss, easy: g.set.easy, trial: tr, rule: map.rule || null, hard: !!S.rta }); b.ruby = RTA.has('ruby'); RTA.fight(true); g.cur = b; ui.open(b); const r = await b.run();
     const up = RTA.rate(); if (!tr) RTA.over(r, b.stat.hands, boss); else RTA.fight(false); if (r === 'win' && main) RTA.split(map.flag);
     if (r === 'win') {
@@ -249,7 +257,7 @@ const GAME = (() => {
         if (big.length) { SND.fx('level'); const by = {}; for (const [m, u] of big) (by[m.job] ||= { m, a: u.a, sp: [] }, by[m.job].b = u.b, by[m.job].lv = u.lv, by[m.job].b14 ||= u.lv === 14 && !m.art, by[m.job].sp.push(...u.spells)); await UI.info('レベルアップ!', Object.values(by).map(q => `<div class="mem" style="margin-bottom:10px"><img src="${face(q.m.job)}" alt=""><div>${esc(q.m.name)}　レベル${q.lv}<br>HP+${q.b.hp - q.a.hp}　MP+${q.b.mp - q.a.mp}　攻+${q.b.atk - q.a.atk}　守+${q.b.def - q.a.def}　運+${q.b.luk - q.a.luk}${q.sp.map(s => `<br><span style="color:var(--gold)">${D.SPELLS[s].name}を おぼえた!</span>`).join('')}${q.b14 ? '<br><span style="color:var(--gold)">名人の館で「職の試練」に 挑めるようになった!</span>' : ''}</div></div>`).join(''), { close: 'つぎへ' }); } }
     }
     if (r === 'lose' && tr) { SND.bgm(null); SND.fx('lose'); await UI.say('全員 たおれてしまった……。\n館の主が 手あてを してくれた。'); healAll(); } else if (r === 'lose' && map.th === 'night') { SND.bgm(null); SND.fx('lose'); await UI.say(['全員 たおれてしまった……', STORY.uraLose]); healAll(); } else if (r === 'lose') { SND.bgm(null); SND.fx('lose'); await UI.say(['全員 たおれてしまった……', `${MAPS.RAW[S.town].name}に 運ばれた。所持金が 半分になった。`]); S.gold = Math.floor(S.gold / 2); healAll(); }
-    await UI.fade(() => { crew = null; ui.close(); if (r === 'lose' && !tr) { if (map.th === 'night') enter('castle1', [6, 13]); else enter(S.town); } else SND.bgm(back); }); g.cur = null; if (r === 'lose' && !tr && !window.__nohint && once('lose')) { const j = pickOf(mates()); await tale(says(j, STORY.lose[j])); } save(); return r;
+    await UI.fade(() => { crew = null; ui.close(); if (r === 'lose' && !tr) { if (map.th === 'night') enter('castle1', [6, 13]); else enter(S.town); } else SND.bgm(back); }); g.cur = null; save(true); if (r === 'lose' && !tr && !window.__nohint && once('lose')) { const j = pickOf(mates()); await tale(says(j, STORY.lose[j])); } return r;
   }
   g.battle = battle;
 
@@ -297,18 +305,18 @@ const GAME = (() => {
     if (it.once) { if (await UI.pick(it.name, [{ label: '使う' }], { html: `<p>${it.desc}</p>` }) !== 0) return null; if (inBattle) S.items[id]--; return { id, target: 0 }; }
     const target = await g.pickAlly(it.name, m => it.t === 'dead' ? m.hp <= 0 : m.hp > 0 && (it.mp ? m.mp < B.stats(m).mp : m.hp < B.stats(m).hp)); if (target < 0) return null; if (inBattle) S.items[id]--; return { id, target };
   };
-  const clock = () => { const m = S.time / 60000 | 0; return `${m / 60 | 0}時間${m % 60}分`; };
+  const clock = (o = S) => { const m = o.time / 60000 | 0; return `${m / 60 | 0}時間${m % 60}分`; };
   async function menu() {
     if (busy) return; busy = true; held = null; path = null;
     try {
       for (;;) {
-        const i = await UI.pick('', ['つよさ', '装備', '魔法', '道具', '設定', '遊び方・役の一覧', 'じまんの記録', 'セーブとコード', '題名にもどる'].map(label => ({ label, dis: !!S.rta && label === 'セーブとコード', sub: S.rta && label === '題名にもどる' ? '時計は 進みつづけます' : '' })), { html: `<div class="head"><span>${esc(goal())}</span></div>${S.hints.kuro && S.flags.haku && !S.rta ? `<div class="head"><span>黒い「北」の文字　${S.flags.chun ? '「まだ 席は あいている」' : S.flags.hatsu ? '「まだ 席は ……」' : '「まだ ……」'}</span></div>` : ''}<div class="head"><span>所持金 ${S.gold}点</span><span>${S.rta ? '<span class="rn"></span> <span class="rt"></span>' : clock()}</span></div>`, close: 'とじる' }); if (i < 0) return;
+        const i = await UI.pick('', ['つよさ', '装備', '魔法', '道具', '設定', '遊び方・役の一覧', 'じまんの記録', 'セーブ', '題名にもどる'].map(label => ({ label, dis: !!S.rta && label === 'セーブ', sub: S.rta && label === '題名にもどる' ? '時計は 進みつづけます' : '' })), { html: `<div class="head"><span>${esc(goal())}</span></div>${S.hints.kuro && S.flags.haku && !S.rta ? `<div class="head"><span>黒い「北」の文字　${S.flags.chun ? '「まだ 席は あいている」' : S.flags.hatsu ? '「まだ 席は ……」' : '「まだ ……」'}</span></div>` : ''}<div class="head"><span>所持金 ${S.gold}点</span><span>${S.rta ? '<span class="rn"></span> <span class="rt"></span>' : clock()}</span></div>`, close: 'とじる' }); if (i < 0) return;
         if (i === 0) await UI.info('つよさ', party().map(m => { const s = B.stats(m), J = D.JOBS[m.job]; return `<div class="mem" style="margin-bottom:14px"><img src="${face(m.job)}" alt=""><div>${esc(m.name)}(${J.name})　Lv${m.lv}　次まで ${m.lv >= D.MAXLV ? '-' : D.need(m.lv) - m.exp}<br>HP ${m.hp}/${s.hp}　MP ${m.mp}/${s.mp}<br>攻 ${s.atk}　守 ${s.def}　運 ${s.luk}<br>特技: ${J.trait}<br>必殺「${J.ult}」${J.ultDesc}<br>メーター ${Math.floor(m.meter || 0)}/100 … ${J.gain}</div></div>`; }).join(''));
         if (i === 1) await equipMenu();
         if (i === 2) { const r = await g.pickSupport('map'); if (r) { const q = B.applySupport(party(), r.who, r.id, r.target); if (q) { SND.fx('heal'); await UI.say(q.target ? `${q.target.name}の HPが ${q.n} 回復した。` : '全員の HPが 回復した。'); } } }
         if (i === 3) { const r = await g.pickItem(false); if (r && r.id === 'kaze') { const vs = Object.keys(S.visited).filter(k => MAPS.RAW[k]?.town), k = await UI.pick('どの町へ?', vs.map(v => ({ label: MAPS.RAW[v].name }))); if (k >= 0) { S.items.kaze--; SND.fx('magic'); await UI.fade(() => enter(vs[k])); return; } } else if (r) { const q = B.applyItem(party(), r.id, r.target); if (q) { S.items[r.id]--; SND.fx('heal'); await UI.say(q.all ? '全員の 力が よみがえった!' : `${q.target.name}の ${D.ITEMS[r.id].mp ? 'MP' : 'HP'}が ${q.n} 回復した。`); } } }
         if (i === 4) await settings(); if (i === 5) await g.help();
-        if (i === 6) await records(); if (i === 7) { save(); await codeOut(); } if (i === 8) { save(); return title(); }
+        if (i === 6) await records(); if (i === 7) await codeOut(); if (i === 8) { save(); return title(); }
         save();
       }
     } finally { busy = !$('#title').hidden; }
@@ -329,8 +337,13 @@ const GAME = (() => {
       if (i === 0) o.assist = !o.assist; if (i === 1) o.oneTap = !o.oneTap; if (i === 2) o.fast = !o.fast; if (i === 3) o.easy = !o.easy; if (i === 4) o.bgm = nx(o.bgm); if (i === 5) o.sfx = nx(o.sfx); SND.set({ bgm: o.bgm, sfx: o.sfx }); saveSet();
     }
   }
-  async function codeOut() {
-    const c = toCode(); await UI.pick('セーブ', [{ label: 'コードをコピー' }], { must: false, close: 'とじる', html: `<p>${S.nosave ? 'この環境では 自動保存が使えません。下のコードを 控えてください。' : 'この端末に 自動で保存されています。'}</p><p style="font-size:14px">ブラウザの記録を消したときや、しばらく遊ばなかったときは、セーブが消えることがあります。ときどきコードを控えておくと安心です。</p><p style="font-size:14px">別の端末で続けるときは、このコードを 題名画面の「コードで続ける」に貼りつけてください。</p><textarea id="code" readonly aria-label="セーブコード">${c}</textarea><p id="cst" style="font-size:14px;min-height:22px;margin-top:6px"></p>`, init: d => UI.copier(d.querySelector('[data-i="0"]'), d.querySelector('#code'), m => { d.querySelector('#cst').textContent = m; }) });
+  async function codeOut() { // セーブの画面: 今すぐ保存し、続きのリンクを控える
+    const ok = save(), text = JSON.stringify(pack()), url = LINK.url(text), can = !!navigator.share;
+    const words = `${INFO.title}の続き(${S.roster.hero.name} レベル${S.roster.hero.lv})`;
+    await UI.pick('セーブ', [...(can ? [{ label: '続きのリンクを 送る・残す', sub: 'メモや 自分あてのLINEなどに' }] : []), { label: '続きのリンクを コピー' }], { close: 'とじる', html: `<p class="${ok ? 'sok' : 'sng'}">${ok ? '✓ この端末に 保存しました' : '! この端末には 保存できません'}</p><p>${ok ? 'ふだんは 自動で保存されるので、そのまま閉じて 大丈夫です。' : 'とじる前に 下のボタンで リンクを控えてください。'}</p><p style="font-size:14px">「続きのリンク」を残しておくと、開くだけで ここから遊べます。機種を変えたときや、セーブが消えたときの 備えになります。</p><p style="font-size:14px">iPhoneなどのSafariは、7日ほど開かないと セーブを消すことがあります。間があくときは 控えておくと安心です。</p><textarea id="code" readonly aria-label="続きのリンク" style="height:52px">${url}</textarea><p id="cst" role="status" style="font-size:14px;min-height:22px;margin:4px 0 8px"></p>`, init: d => {
+      const say = m => { d.querySelector('#cst').textContent = m; }, bs = d.querySelectorAll('[data-i]:not([data-i="-1"])'); UI.copier(bs[can ? 1 : 0], d.querySelector('#code'), say);
+      if (can) bs[0].addEventListener('click', async e => { e.stopPropagation(); try { await navigator.share({ title: words, text: words, url }); say('リンクを 渡しました。'); } catch (x) { if (x.name !== 'AbortError') say('送る画面を 開けませんでした。コピーを 使ってください。'); } });
+    } });
   }
 
   // ---- 遊び方
@@ -385,15 +398,28 @@ const GAME = (() => {
     const z = 2, jobs = ['thief', 'hero', 'mage', 'cleric'], sp = 34; jobs.forEach((j, i) => { const x = mx + (i - 1.5) * sp - 16 | 0, y = gy - 14 + (i % 2 ? 6 : 0); q.fillStyle = '#0a2a1e'; q.fillRect(x + 4, y + 30, 24, 3); q.drawImage(SPR.walker(j, 1, 0), x, y, 16 * z, 16 * z); });
   }
   function title() {
-    if (S && S.rta) { RTA.leave(); S = null; g.set.easy = easy0; }
+    if (S && S.rta) { RTA.leave(); g.set.easy = easy0; } S = null; $('#sv').className = '';
     busy = true; $('#title').hidden = false; $('#hud').hidden = $('#pad').hidden = true; drawTitle(); SND.bgm('title'); const has = load(), m = $('#tmenu');
-    m.innerHTML = (has ? '<button class="btn" id="tc">つづきから</button>' : '') + '<button class="btn" id="tn">はじめから</button><button class="btn" id="ta">RTAモード</button><button class="btn" id="tk">コードで続ける</button><button class="btn sm" id="tr">このゲームについて</button>';
+    m.innerHTML = (has ? `<button class="btn" id="tc"><span>つづきから<small>${esc(about1(has))}</small></span></button>` : '') + '<button class="btn" id="tn">はじめから</button><button class="btn" id="ta">RTAモード</button><button class="btn" id="tk">セーブを読む</button><button class="btn sm" id="tr">このゲームについて</button>';
     $('#tr').onclick = about; $('#ta').onclick = () => { SND.fx('ok'); rtaMenu(); };
-    if (has) $('#tc').onclick = () => { SND.fx('ok'); resume(has); };
-    $('#tn').onclick = async () => { SND.fx('ok'); if (has && await UI.pick('今のセーブは 消えます。はじめから遊びますか?', [{ label: 'はじめから遊ぶ' }]) !== 0) return; start(); };
-    $('#tk').onclick = async () => { SND.fx('ok'); const c = await UI.ask('コードで続ける', '<textarea id="cin" placeholder="MJ1. で始まるコードを貼りつけ" aria-label="セーブコード"></textarea>', 'cin'); if (!c) return; const o = fromCode(c); if (!o) return UI.say('コードを 読みとれませんでした。全部コピーできているか 確かめてください。'); resume(o); };
+    if (has) $('#tc').onclick = () => { SND.fx('ok'); resume(load() || has); };
+    $('#tn').onclick = async () => { SND.fx('ok'); if (has && await UI.pick('はじめから遊びますか?', [{ label: 'はじめから遊ぶ' }], { html: `<p>今のセーブ(${esc(about1(has))})は「ひとつ前のセーブ」として 1つだけ 残ります。</p>` }) !== 0) return; start(); };
+    $('#tk').onclick = async () => {
+      SND.fx('ok'); const old = loadOld(), i = await UI.pick('セーブを読む', [{ label: 'リンクを 貼りつける', sub: '前の「セーブコード」も 使えます' }, { label: 'ひとつ前のセーブ', sub: old ? about1(old) : 'まだ ありません', dis: !old }]);
+      if (i === 0) { const c = await UI.ask('続きのリンクを 貼りつける', '<textarea id="cin" placeholder="控えておいた 続きのリンク" aria-label="続きのリンク"></textarea>', 'cin'); if (!c) return; const o = fromCode(c); if (!o) return UI.say('リンクを 読みとれませんでした。最後まで コピーできているか 確かめてください。'); await take(o); }
+      if (i === 1) await take(old);
+    };
   }
   const shown = () => { $('#title').hidden = true; $('#hud').hidden = $('#pad').hidden = false; };
+  async function take(o) { // 別のセーブに入れかえる。今のセーブは ひとつ前として残す
+    const has = load(); if (has && await UI.pick('このセーブで 続けますか?', [{ label: '続ける', sub: about1(o) }], { close: 'やめておく', html: `<p>今この端末にあるセーブ(${esc(about1(has))})は「ひとつ前のセーブ」に 残ります。</p>` }) !== 0) return;
+    keepOld(); await resume(o); save(true);
+  }
+  async function linkIn() { // 続きのリンクで開いたとき
+    if (!/^#s=/.test(location.hash)) return; const o = fromCode(location.href); history.replaceState(null, '', location.pathname + location.search);
+    if (!o) return UI.say('続きのリンクを 読みとれませんでした。\nリンクが 途中で切れていないか 確かめてください。');
+    const has = load(); if (has) return take(o); if (await UI.pick('続きから 遊びますか?', [{ label: '続ける', sub: about1(o) }], { close: 'やめておく' }) === 0) { await resume(o); save(true); }
+  }
   async function resume(o, rta) { await UI.fade(() => { S = o; if (rta) { easy0 = g.set.easy; g.set.easy = false; S.rta = RTA.resume(rta); } shown(); enter(o.pos[0], [o.pos[1], o.pos[2]]); P.d = o.pos[3] | 0; }); busy = false; }
   const RULE = `<p>旅立ちから 魔王テンホウを たおす瞬間までの時間を 競います。</p><p>時計: 止まりません。画面を閉じても 題名にもどっても 進みます。</p><p>打ち方: 打牌の補助と自動は 使えません。初心者モードでは 挑戦できません。</p><p>旅支度: 6つから2つを えらんで 旅立ちます。仲間3人との 組み合わせが 作戦になります。</p><p>いきおい: ${D.NERVE.hands}局以内に勝つか 主に勝つと 1つたまります(${D.NERVE.max}つまで)。1つごとに 経験値とお金が ${D.NERVE.rate * 100}%ふえます。宿や泉で休む、逃げる、負けると なくなります。</p><p>主: ふだんより強く、河や鳴きを読んで 守りも打点も考えて 打ってきます。</p><p>寄り道: 番人の武器、職の試練、1度きりの切り札。取るか 急ぐかは 自由です。</p><p>証明コード: クリアした記録に つきます。数字や名前を書きかえると 印が合わなくなります。戦闘の途中で抜けた回数も「中断」として のこります。</p>`;
   async function rtaMenu() {
@@ -422,7 +448,7 @@ const GAME = (() => {
     const lv = rta ? 0 : await UI.pick('麻雀は 遊んだことがありますか?', [{ label: 'ある', sub: '「ふつう」で始める。補助なしで 自分で考えて打つ' }, { label: 'はじめて・少しだけ', sub: '短い説明を見て「初心者モード」で始める。おすすめの牌が見える' }], { must: true }); if (rta) easy0 = g.set.easy; g.set.easy = lv === 1; if (!rta) { saveSet(); if (lv === 1) await g.lesson(); }
     const roster = {}; for (const j of Object.keys(D.JOBS)) roster[j] = B.newMember(j, j === 'hero' ? (name.trim() || 'アカツキ').slice(0, 8) : NAMES[j], boons.includes('scroll') ? 5 : 1);
     const items = Object.fromEntries(Object.keys(D.ITEMS).map(k => [k, { cha: 3, ame: 1, kaze: 1 }[k] || 0])); if (boons.includes('bag')) { items.cha += 6; items.jocha += 4; items.suzu += 2; }
-    await UI.fade(() => { S = { active: ['hero', ...sel], roster, gold: 300 + (boons.includes('gold') ? 1500 : 0), items, bag: [], flags: {}, opened: {}, town: 'east', visited: {}, hints: {}, time: 0, rec: checkRec({}), rta: rta ? RTA.begin(boons) : null }; shown(); enter('east', [9, 6]); P.d = 1; });
+    await UI.fade(() => { S = { active: ['hero', ...sel], roster, gold: 300 + (boons.includes('gold') ? 1500 : 0), items, bag: [], flags: {}, opened: {}, town: 'east', visited: {}, hints: {}, time: 0, rec: checkRec({}), rta: rta ? RTA.begin(boons) : null }; if (!rta) keepOld(); shown(); enter('east', [9, 6]); P.d = 1; }); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* 使えない環境 */ }
     await tale(tell(STORY.prologue)); await talk('join'); S.hints.kuro = 1; await tale('まずは 正面にいる 王さまに 話しかけよう。'); busy = false; return true;
   }
   async function ending() {
@@ -457,10 +483,15 @@ const GAME = (() => {
   const KD = { ArrowDown: 0, ArrowUp: 1, ArrowLeft: 2, ArrowRight: 3, s: 0, w: 1, a: 2, d: 3 };
   addEventListener('keydown', e => { if (UI.keys.length || !$('#title').hidden || e.target.matches('input,textarea')) return; if (e.key in KD) { if (held !== KD[e.key]) press(KD[e.key]); e.preventDefault(); } else if (UI.isOk(e.key)) { e.preventDefault(); if (!e.repeat) front(); } else if (UI.isNo(e.key)) menu(); });
   addEventListener('keyup', e => { if (e.key in KD && held === KD[e.key]) press(null); });
-  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) { press(null); if (!g.cur) save(); } });
+  addEventListener('pagehide', () => { if (!g.cur) save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { press(null); if (!g.cur) save(); } });
+  setInterval(() => { if (S && !g.cur && !document.hidden && $('#title').hidden) save(); }, 20000);
+  $('#sv').onclick = () => { if (S && S.nosave && !busy && !S.rta) { busy = true; codeOut().finally(() => { busy = false; }); } };
+  // 別の画面で続きを遊んだら、古いほうの画面は 上書きしない
+  addEventListener('storage', e => { if (!S || S.stale || e.key !== slot(S.rta) || !e.newValue) return; S.stale = true; UI.pick('別の画面で 続きを遊んでいます', [{ label: '新しいほうを 読みこむ' }], { must: true, html: '<p>進みぐあいを まもるため、この画面では 保存を止めました。</p>' }).then(() => location.reload()); });
+  addEventListener('hashchange', () => { if (/^#s=/.test(location.hash)) location.reload(); });
 
   try { const o = JSON.parse(localStorage.getItem(KEY + 's')); if (o) for (const k in g.set) if (typeof o[k] === typeof g.set[k]) g.set[k] = o[k]; } catch (e) { /* 設定なし */ } SND.set({ bgm: g.set.bgm, sfx: g.set.sfx });
-  function boot(d) { document.title = $('.tt h1').textContent = INFO.title; $('#title .by').textContent = '作者 ' + INFO.author; title(); if (document.fonts) document.fonts.ready.then(() => resize()); requestAnimationFrame(loop); if (d && d.play) { const m = d.rta ? RTA.saved() : null, o = d.rta ? m && load(m) : load(); if (o) resume(o, m); } }
+  function boot(d) { document.title = $('.tt h1').textContent = INFO.title; $('#title .by').textContent = '作者 ' + INFO.author; title(); if (document.fonts) document.fonts.ready.then(() => resize()); requestAnimationFrame(loop); if (d && d.play) { const m = d.rta ? RTA.saved() : null, o = d.rta ? m && load(m) : load(); if (o) return resume(o, m); } linkIn(); }
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const play = !!S && $('#title').hidden; if (play && !g.cur) save(); return { play, rta: play && !!S.rta }; }); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
   return { g, state: () => S, pos: () => ({ map: map && map.id, ...P, mobs, path, busy }), enter: (m, a) => enter(m, a), route, fight: (t, th, b) => battle(t, th, b).finally(() => { busy = false; }), code: toCode, fromCode, setBusy: b => { busy = b; } };
 })();
