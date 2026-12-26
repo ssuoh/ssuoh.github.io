@@ -385,7 +385,7 @@ const GAME = (() => {
     ['1巡の流れ', () => '<p>1枚引いて、いらない牌を1枚捨てる。これを くり返して 手をそろえます。</p><p>最後の1枚を 自分で引けば「ツモ」、敵が捨てれば「ロン」。どちらも ボタンが出たら押すだけです。</p><p>黄色い点の牌を捨てていけば、自然に 手が進みます。</p>'],
     ['役がひとつ必要', () => `<p>あがるには「役」が 最低ひとつ いります。いちばん簡単なのは「リーチ」。</p><p>ポンやチーをせずに あと1枚まで進むと、リーチのボタンが出ます。迷ったら 押してみましょう。</p><p>まずは「鳴かない」をオンにして、リーチだけを ねらうのが おすすめです。</p>`]];
   g.lesson = async () => { for (let i = 0; i < LESSON.length; i++) await UI.info(`はじめての麻雀 ${i + 1}/${LESSON.length}　${LESSON[i][0]}`, LESSON[i][1](), { close: i < LESSON.length - 1 ? 'つぎへ' : 'わかった' }); };
-  const about = () => UI.pick('このゲームについて', [{ label: '友だちに すすめる', sub: 'ゲームのURLを 送る' }], { wide: 1, close: 'とじる', init: d => { const b = d.querySelector('[data-i="0"]'), sub = b.querySelector('.sub'); b.addEventListener('click', async e => { e.stopPropagation(); const text = `${INFO.title} 麻雀で魔王を倒すRPG。無料・スマホですぐ遊べる`; if (navigator.share) { try { await navigator.share({ title: INFO.title, text, url: INFO.url }); return; } catch (x) { if (x.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(`${text}\n${INFO.url}`); sub.textContent = 'コピーしました'; } catch (x) { sub.textContent = INFO.url; } }); }, html: '<p>麻雀で戦う RPGです。無料で遊べます。お金や景品を かけるものではありません。</p><p>セーブと設定は この端末のブラウザの中だけに保存します。遊んだ内容を 外へ送ることはありません。</p><p>絵と音楽は、牌の絵をのぞき このゲームのために作ったものです。牌の絵は FluffyStuff「riichi-mahjong-tiles」(CC0 1.0)を使っています。</p><p>文字は DotGothic16(The DotGothic16 Project Authors)を、SIL Open Font License 1.1 にもとづいて使っています。<br><a href="fonts/OFL-DotGothic16.txt" target="_blank" rel="noopener">DotGothic16の使用許諾</a></p><p>作者 ' + INFO.author + '</p>' });
+  const about = () => UI.pick('このゲームについて', [{ label: '友だちに すすめる', sub: 'ゲームのURLを 送る' }], { wide: 1, close: 'とじる', init: d => { const b = d.querySelector('[data-i="0"]'), sub = b.querySelector('.sub'); b.addEventListener('click', async e => { e.stopPropagation(); const text = `${INFO.title} 麻雀で魔王を倒すRPG。無料・スマホですぐ遊べる`; if (navigator.share) { try { await navigator.share({ title: INFO.title, text, url: INFO.url }); return; } catch (x) { if (x.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(`${text}\n${INFO.url}`); sub.textContent = 'コピーしました'; } catch (x) { sub.textContent = INFO.url; } }); }, html: '<p>麻雀で戦う RPGです。無料で遊べます。お金や景品を かけるものではありません。</p><p>セーブと設定は この端末のブラウザの中だけに保存します。遊んだ内容を 外へ送ることはありません。</p><p>絵と音楽は、牌の絵をのぞき このゲームのために作ったものです。牌の絵は FluffyStuff「riichi-mahjong-tiles」(CC0 1.0)を使っています。</p><p>文字は DotGothic16(The DotGothic16 Project Authors)を、SIL Open Font License 1.1 にもとづいて使っています。<br><a href="fonts/OFL-DotGothic16.txt" target="_blank" rel="noopener">DotGothic16の使用許諾</a></p>' });
 
   // ---- 題名・はじまり・おわり
   function drawTitle() {
@@ -456,13 +456,13 @@ const GAME = (() => {
   }
   async function ending() {
     SND.bgm('end'); await UI.say(tell(STORY.ending)); await talk('end'); await UI.say(tell(STORY.endingLast)); if (hall()) await UI.say(STORY.saintEnd);
-    await UI.info('おしまい', `<div style="display:flex;justify-content:center;gap:10px;margin:8px 0 14px">${S.active.map(j => `<img src="${face(j)}" width="64" alt="">`).join('')}</div><p style="text-align:center">遊んでくれて ありがとう!<br>レベル ${S.roster.hero.lv}　プレイ時間 ${clock()}</p><p style="text-align:center">${INFO.title}<br>作者 ${INFO.author}</p>`, { close: '題名へ' });
+    await UI.info('おしまい', `<div style="display:flex;justify-content:center;gap:10px;margin:8px 0 14px">${S.active.map(j => `<img src="${face(j)}" width="64" alt="">`).join('')}</div><p style="text-align:center">遊んでくれて ありがとう!<br>レベル ${S.roster.hero.lv}　プレイ時間 ${clock()}</p><p style="text-align:center">${INFO.title}</p>`, { close: '題名へ' });
     if (!S.flags.y_haru) await UI.say(tell(STORY.uraHint));
     await UI.fade(() => { enter('east', [8, 6]); save(); title(); });
   }
   async function uraEnding() {
     SND.bgm('end'); await UI.fade(() => { enter('castle1', [6, 13]); SND.bgm('end'); }); await UI.say(tell(STORY.uraEnd)); await talk('uend'); await UI.say(tell(STORY.uraLast));
-    await UI.info('夜明け', `<div style="display:flex;justify-content:center;gap:10px;margin:8px 0 14px">${S.active.map(j => `<img src="${face(j)}" width="64" alt="">`).join('')}</div><p style="text-align:center">裏面「夜の卓」 突破!<br>称号「夜明けの打ち手」<br>レベル ${S.roster.hero.lv}　プレイ時間 ${clock()}</p><p style="text-align:center">さいごまで 遊んでくれて ありがとう!<br>${INFO.title}　作者 ${INFO.author}</p>`, { close: '題名へ' });
+    await UI.info('夜明け', `<div style="display:flex;justify-content:center;gap:10px;margin:8px 0 14px">${S.active.map(j => `<img src="${face(j)}" width="64" alt="">`).join('')}</div><p style="text-align:center">裏面「夜の卓」 突破!<br>称号「夜明けの打ち手」<br>レベル ${S.roster.hero.lv}　プレイ時間 ${clock()}</p><p style="text-align:center">さいごまで 遊んでくれて ありがとう!<br>${INFO.title}</p>`, { close: '題名へ' });
     await UI.fade(() => { enter('east', [8, 6]); save(); title(); });
   }
 
@@ -494,7 +494,7 @@ const GAME = (() => {
   addEventListener('hashchange', () => { if (/^#s=/.test(location.hash)) location.reload(); });
 
   try { const o = JSON.parse(localStorage.getItem(KEY + 's')); if (o) for (const k in g.set) if (typeof o[k] === typeof g.set[k]) g.set[k] = o[k]; } catch (e) { /* 設定なし */ } SND.set({ bgm: g.set.bgm, sfx: g.set.sfx });
-  function boot(d) { document.title = $('.tt h1').textContent = INFO.title; $('#title .by').textContent = '作者 ' + INFO.author; title(); if (document.fonts) document.fonts.ready.then(() => resize()); requestAnimationFrame(loop); if (d && d.play) { const m = d.rta ? RTA.saved() : null, o = d.rta ? m && load(m) : load(); if (o) return resume(o, m); } linkIn(); }
+  function boot(d) { document.title = $('.tt h1').textContent = INFO.title; title(); if (document.fonts) document.fonts.ready.then(() => resize()); requestAnimationFrame(loop); if (d && d.play) { const m = d.rta ? RTA.saved() : null, o = d.rta ? m && load(m) : load(); if (o) return resume(o, m); } linkIn(); }
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const play = !!S && $('#title').hidden; if (play && !g.cur) save(); return { play, rta: play && !!S.rta }; }); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
   return { g, state: () => S, pos: () => ({ map: map && map.id, ...P, mobs, path, busy }), enter: (m, a) => enter(m, a), route, fight: (t, th, b) => battle(t, th, b).finally(() => { busy = false; }), code: toCode, fromCode, setBusy: b => { busy = b; } };
 })();
