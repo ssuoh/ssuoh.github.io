@@ -1,6 +1,6 @@
 // ゲームのデータ: 条件・職業・魔法・道具・装備・敵・出現表
 // 題名と公開先。変えるときは ここと index.html の<title>、manifest.webmanifest を直す
-const INFO = { title: 'ドラドラクエスト', url: 'https://ssuoh.github.io/dora-dora-quest/' };
+const INFO = { title: 'ドラドラクエスト', url: 'https://ssuoh.github.io/dora-dora-quest/', tag: 'ドラドラクエスト' };
 const DATA = (() => {
   const hasYaku = (x, f) => x.res.ym > 0 || x.res.yaku.some(y => f(y[0]));
   // kind: 'win' はあがりの内容で判定、'end' は局の終わりに判定して固定ダメージ

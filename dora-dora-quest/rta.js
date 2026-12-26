@@ -72,10 +72,10 @@ const RTA = (() => {
   }
   async function view(x, note = '') {
     if (document.fonts) await document.fonts.ready; const b = best(), c = card(x, b && b.id === x.id), url = c.toDataURL('image/png'), s = text(x);
-    const can = UI.sender(url, 'rta.png', s);
-    await UI.pick('RTAの記録', [...(can ? [{ label: '画像を共有・保存' }] : []), { label: '文字をコピー' }], { wide: 1, close: 'とじる', html: `${note}${UI.cardImg(url, 'RTAの記録')}<textarea id="code" readonly aria-label="記録の文字" style="height:auto" rows="13">${esc(s)}</textarea><p id="cst" style="font-size:14px;min-height:22px;margin-top:6px"></p>`, init: d => {
-      const say = m => { d.querySelector('#cst').textContent = m; }; UI.copier(d.querySelector(`[data-i="${can ? 1 : 0}"]`), d.querySelector('#code'), say);
-      if (can) d.querySelector('[data-i="0"]').addEventListener('click', e => { e.stopPropagation(); can(say); });
+    const brag = `麻雀で魔王を ${fmt(x.t)}で 倒しました\n無料なので 暇つぶしにどーぞ`, can = UI.sender(url, 'rta.png', `${brag}\n${INFO.url} #${INFO.tag}`);
+    await UI.pick('RTAの記録', [...(can ? [{ label: '画像つきで 送る・保存', sub: 'X、LINE、写真などを 選ぶ' }] : []), UI.X, { label: '文字とリンクをコピー' }], { wide: 1, close: 'とじる', html: `${note}${UI.cardImg(url, 'RTAの記録')}<textarea id="code" readonly aria-label="記録の文字" style="height:auto" rows="12" data-copy="${esc(s)}">${esc(s.replace(INFO.url + '\n', ''))}</textarea><p id="cst" style="font-size:14px;min-height:22px;margin-top:6px"></p>`, init: d => {
+      const say = m => { d.querySelector('#cst').textContent = m; }; UI.copier(d.querySelector(`[data-i="${can ? 2 : 1}"]`), d.querySelector('#code'), say); UI.on(d.querySelector(`[data-i="${can ? 1 : 0}"]`), () => UI.toX(brag));
+      if (can) UI.on(d.querySelector('[data-i="0"]'), () => can(say));
     } });
   }
   async function verify() {
