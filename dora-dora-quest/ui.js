@@ -67,11 +67,11 @@ const UI = (() => {
   // 画像を そのまま送れる端末なら 送る関数を返す
   function sender(url, name, text) {
     const file = new File([Uint8Array.from(atob(url.split(',')[1]), k => k.charCodeAt(0))], name, { type: 'image/png' }); try { if (!navigator.canShare || !navigator.canShare({ files: [file] })) return null; } catch (e) { return null; }
-    return async say => { try { await navigator.share({ files: [file], text }); } catch (x) { if (x.name !== 'AbortError') say('ここでは 共有を開けません。上の絵を 長押しして保存してください。'); } };
+    return async say => { try { await navigator.share({ files: [file], text }); STAT.hit('send'); } catch (x) { if (x.name !== 'AbortError') say('ここでは 共有を開けません。上の絵を 長押しして保存してください。'); } };
   }
   // Xの投稿画面を、文章とリンクとハッシュタグが入った状態で開く(画像は付けられないので、リンクの紹介画像が出る)
   const X = { label: 'Xに 投稿する', sub: '文章とリンクが 入った状態で開く' };
-  const toX = text => window.open('https://x.com/intent/tweet?' + Object.entries({ text: text + '\n', url: INFO.url, hashtags: INFO.tag }).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'), '_blank', 'noopener');
+  const toX = text => STAT.hit('post') || window.open('https://x.com/intent/tweet?' + Object.entries({ text: text + '\n', url: INFO.url, hashtags: INFO.tag }).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'), '_blank', 'noopener');
   const on = (b, f) => b.addEventListener('click', e => { e.stopPropagation(); f(b); });
   const cardImg = (url, alt) => `<p>絵を 長押しすると、保存や共有ができます。</p><img class="cardimg" src="${url}" alt="${alt}">`;
   // t.dataset.copy があれば、見えている文字の代わりに それをコピーする

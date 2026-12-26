@@ -225,7 +225,7 @@ const GAME = (() => {
     const id = map.boss, flag = map.flag, L = STORY.boss[id];
     if (id === 'b_tenho' && !S.hints.t_last) { S.hints.t_last = 1; await talk('last'); }
     await tale(tell(L[0])); if (id === 'b_tenho' && hall()) await tale(STORY.saintBoss); const r = await battle([id], map.th, true); if (r !== 'win') return;
-    const was = S.flags.end; S.flags[flag] = 1; save(); await tale(tell(L[1])); if (!S.rta && id[0] === 'b' && !(id === 'b_tenho' && was)) await kuro(id.slice(2)); save(); if (id === 'y_haru') return uraEnding(); if (id[0] === 'y') { healAll(); return save(); } if (S.rta && id === 'b_tenho') return goalIn(); if (id === 'b_tenho') { if (!was) return ending(); }
+    const was = S.flags.end; S.flags[flag] = 1; save(); if (!S.rta) STAT.hit(id); await tale(tell(L[1])); if (!S.rta && id[0] === 'b' && !(id === 'b_tenho' && was)) await kuro(id.slice(2)); save(); if (id === 'y_haru') return uraEnding(); if (id[0] === 'y') { healAll(); return save(); } if (S.rta && id === 'b_tenho') return goalIn(); if (id === 'b_tenho') { if (!was) return ending(); }
     const at = map.at; await UI.fade(() => enter('world', [MAPS.PLACE[at][0], MAPS.PLACE[at][1]])); await talk(flag); if (flag === 'haku') await tale(['都の王に 知らせに行こう。', '(進みぐあいは 自動で保存されています。メニューの「セーブ」から 続きのリンクを残すと もっと安心です)']); if (flag === 'chun') await tale(['北に 魔王城が見える。準備をととのえて 向かおう。', '火口と 發の森の奥に、ただならぬ気配が もどっている。\n最強の武器を守る 番人が 目をさましたようだ。']);
   }
   async function guardFight() {
@@ -251,7 +251,7 @@ const GAME = (() => {
   async function battle(ids, th, boss, tr = null, solo = null) {
     save(); busy = true; SND.fx('encounter'); const back = map.bgm; await UI.fade(() => { SND.bgm(ids[0] === 'y_haru' ? 'haru' : boss ? 'boss' : 'battle'); }); if (solo) { crew = [solo]; const s = B.stats(solo); solo.hp = s.hp; solo.mp = s.mp; } const ui = new BattleUI(g, th, boss), P4 = party(), main = ids[0] === map.boss;
     const b = new B.Battle({ party: P4, enemies: ids, ui, boss, easy: g.set.easy, trial: tr, rule: map.rule || null, hard: !!S.rta }); b.ruby = RTA.has('ruby'); RTA.fight(true); g.cur = b; ui.open(b); const r = await b.run();
-    const up = RTA.rate(); if (!tr) RTA.over(r, b.stat.hands, boss); else RTA.fight(false); if (r === 'win' && main) RTA.split(map.flag);
+    const up = RTA.rate(); if (!tr) RTA.over(r, b.stat.hands, boss); else RTA.fight(false); if (r === 'win' && main) RTA.split(map.flag); if (r === 'win' && !S.rta) STAT.hit('win');
     if (r === 'win') {
       SND.bgm(null); SND.fx('victory'); const exp = Math.round(up * ids.reduce((a, i) => a + D.ENEMIES[i].exp, 0)), gold = Math.round(up * ids.reduce((a, i) => a + D.ENEMIES[i].gold, 0)); S.gold += gold; const lines = [], big = [];
       for (const m of P4) if (m.hp <= 0) m.hp = 1;
@@ -388,7 +388,7 @@ const GAME = (() => {
   const LURE = '無料なので 暇つぶしにどーぞ', PR = `麻雀で魔王を倒すゲーム「${INFO.title}」\n${LURE}`;
   // クリアの画面。文章は 結末にふれない
   const clear = (t, html, text) => UI.pick(t, [UI.X], { close: '題名へ', html, init: d => UI.on(d.querySelector('[data-i="0"]'), () => UI.toX(text)) });
-  const about = () => UI.pick('このゲームについて', [{ label: '友だちに すすめる', sub: 'ゲームのリンクを 送る' }, UI.X], { wide: 1, close: 'とじる', init: d => { const b = d.querySelector('[data-i="0"]'), sub = b.querySelector('.sub'); UI.on(d.querySelector('[data-i="1"]'), () => UI.toX(PR)); b.addEventListener('click', async e => { e.stopPropagation(); const text = `${PR}\n#${INFO.tag}`; if (navigator.share) { try { await navigator.share({ title: INFO.title, text, url: INFO.url }); return; } catch (x) { if (x.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(`${text}\n${INFO.url}`); sub.textContent = 'コピーしました'; } catch (x) { sub.textContent = 'コピーできませんでした。ブラウザの共有ボタンを 使ってください'; } }); }, html: '<p>麻雀で戦う RPGです。無料で遊べます。お金や景品を かけるものではありません。</p><p>セーブと設定は この端末のブラウザの中だけに保存します。自分で送る・投稿するとき以外、遊んだ内容を 外へ送ることはありません。</p><p>絵と音楽は、牌の絵をのぞき このゲームのために作ったものです。牌の絵は FluffyStuff「riichi-mahjong-tiles」(CC0 1.0)を使っています。</p><p>文字は DotGothic16(The DotGothic16 Project Authors)を、SIL Open Font License 1.1 にもとづいて使っています。<br><a href="fonts/OFL-DotGothic16.txt" target="_blank" rel="noopener">DotGothic16の使用許諾</a></p>' });
+  const about = () => UI.pick('このゲームについて', [{ label: '友だちに すすめる', sub: 'ゲームのリンクを 送る' }, UI.X], { wide: 1, close: 'とじる', init: d => { const b = d.querySelector('[data-i="0"]'), sub = b.querySelector('.sub'); UI.on(d.querySelector('[data-i="1"]'), () => UI.toX(PR)); b.addEventListener('click', async e => { e.stopPropagation(); const text = `${PR}\n#${INFO.tag}`; if (navigator.share) { try { await navigator.share({ title: INFO.title, text, url: INFO.url }); STAT.hit('send'); return; } catch (x) { if (x.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(`${text}\n${INFO.url}`); sub.textContent = 'コピーしました'; } catch (x) { sub.textContent = 'コピーできませんでした。ブラウザの共有ボタンを 使ってください'; } }); }, html: '<p>麻雀で戦う RPGです。無料で遊べます。お金や景品を かけるものではありません。</p><p>セーブと設定は この端末のブラウザの中だけに保存します。名前やセーブの中身を 外へ送るのは、自分で送る・投稿するときだけです。</p>' + (INFO.stat ? '<p>どのくらい遊ばれたかを知るため、GoatCounterというサービスで アクセスを数えています。わかるのは 開いた数、どこのページから来たか、国、端末とブラウザの種類、「開始」「クリア」などの 進みぐあいです。Cookieは使わず、だれが遊んだかは わかりません。</p>' : '') + '<p>絵と音楽は、牌の絵をのぞき このゲームのために作ったものです。牌の絵は FluffyStuff「riichi-mahjong-tiles」(CC0 1.0)を使っています。</p><p>文字は DotGothic16(The DotGothic16 Project Authors)を、SIL Open Font License 1.1 にもとづいて使っています。<br><a href="fonts/OFL-DotGothic16.txt" target="_blank" rel="noopener">DotGothic16の使用許諾</a></p>' });
 
   // ---- 題名・はじまり・おわり
   function drawTitle() {
@@ -438,7 +438,7 @@ const GAME = (() => {
     }
   }
   async function goalIn() { // RTAのゴール
-    const h = S.roster.hero, x = RTA.finish({ name: h.name, lv: h.lv, party: S.active }), b = RTA.best(); try { localStorage.removeItem(slot(true)); } catch (e) { /* 保存できない環境 */ }
+    const h = S.roster.hero, x = RTA.finish({ name: h.name, lv: h.lv, party: S.active }), b = RTA.best(); STAT.hit('rtaend'); try { localStorage.removeItem(slot(true)); } catch (e) { /* 保存できない環境 */ }
     S = null; g.set.easy = easy0; SND.bgm('end'); await UI.pick('クリア!', [], { must: false, close: '記録を見る', html: `<p style="text-align:center;font-size:34px;color:var(--gold)">${RTA.fmt(x.t)}</p><p style="text-align:center">${b.id === x.id ? '自己ベスト!' : `自己ベスト ${RTA.fmt(b.t)}`}</p>` }); await RTA.view(x); await UI.fade(() => title());
   }
   // いくつか えらぶ窓。sel に えらんだものが入る
@@ -454,7 +454,7 @@ const GAME = (() => {
     const lv = rta ? 0 : await UI.pick('麻雀は 遊んだことがありますか?', [{ label: 'ある', sub: '「ふつう」で始める。補助なしで 自分で考えて打つ' }, { label: 'はじめて・少しだけ', sub: '短い説明を見て「初心者モード」で始める。おすすめの牌が見える' }], { must: true }); if (rta) easy0 = g.set.easy; g.set.easy = lv === 1; if (!rta) { saveSet(); if (lv === 1) await g.lesson(); }
     const roster = {}; for (const j of Object.keys(D.JOBS)) roster[j] = B.newMember(j, j === 'hero' ? (name.trim() || 'アカツキ').slice(0, 8) : NAMES[j], boons.includes('scroll') ? 5 : 1);
     const items = Object.fromEntries(Object.keys(D.ITEMS).map(k => [k, { cha: 3, ame: 1, kaze: 1 }[k] || 0])); if (boons.includes('bag')) { items.cha += 6; items.jocha += 4; items.suzu += 2; }
-    await UI.fade(() => { S = { active: ['hero', ...sel], roster, gold: 300 + (boons.includes('gold') ? 1500 : 0), items, bag: [], flags: {}, opened: {}, town: 'east', visited: {}, hints: {}, time: 0, rec: checkRec({}), rta: rta ? RTA.begin(boons) : null }; if (!rta) keepOld(); shown(); enter('east', [9, 6]); P.d = 1; }); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* 使えない環境 */ }
+    await UI.fade(() => { S = { active: ['hero', ...sel], roster, gold: 300 + (boons.includes('gold') ? 1500 : 0), items, bag: [], flags: {}, opened: {}, town: 'east', visited: {}, hints: {}, time: 0, rec: checkRec({}), rta: rta ? RTA.begin(boons) : null }; if (!rta) keepOld(); shown(); enter('east', [9, 6]); P.d = 1; }); STAT.hit(rta ? 'rta' : 'start'); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* 使えない環境 */ }
     await tale(tell(STORY.prologue)); await talk('join'); S.hints.kuro = 1; await tale('まずは 正面にいる 王さまに 話しかけよう。'); busy = false; return true;
   }
   async function ending() {
@@ -497,7 +497,7 @@ const GAME = (() => {
   addEventListener('hashchange', () => { if (/^#s=/.test(location.hash)) location.reload(); });
 
   try { const o = JSON.parse(localStorage.getItem(KEY + 's')); if (o) for (const k in g.set) if (typeof o[k] === typeof g.set[k]) g.set[k] = o[k]; } catch (e) { /* 設定なし */ } SND.set({ bgm: g.set.bgm, sfx: g.set.sfx });
-  function boot(d) { document.title = $('.tt h1').textContent = INFO.title; title(); if (document.fonts) document.fonts.ready.then(() => resize()); requestAnimationFrame(loop); if (d && d.play) { const m = d.rta ? RTA.saved() : null, o = d.rta ? m && load(m) : load(); if (o) return resume(o, m); } linkIn(); }
+  function boot(d) { STAT.view(); document.title = $('.tt h1').textContent = INFO.title; title(); if (document.fonts) document.fonts.ready.then(() => resize()); requestAnimationFrame(loop); if (d && d.play) { const m = d.rta ? RTA.saved() : null, o = d.rta ? m && load(m) : load(); if (o) return resume(o, m); } linkIn(); }
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const play = !!S && $('#title').hidden; if (play && !g.cur) save(); return { play, rta: play && !!S.rta }; }); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
   return { g, state: () => S, pos: () => ({ map: map && map.id, ...P, mobs, path, busy }), enter: (m, a) => enter(m, a), route, fight: (t, th, b) => battle(t, th, b).finally(() => { busy = false; }), code: toCode, fromCode, setBusy: b => { busy = b; } };
 })();
