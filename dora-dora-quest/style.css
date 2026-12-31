@@ -161,3 +161,4 @@ body.ura #place{background:#0c1838e0}body.ura #dpad button{background:#182c5ccc}
 .sok{color:var(--gold);font-size:20px}.sng{color:#ff9a86;font-size:20px}#tmenu small{display:block;font-size:13px;opacity:.85;margin-top:2px}
 #tc{text-align:center}
 .omi{display:grid;grid-template-columns:repeat(7,auto);justify-content:center;gap:10px 4px;--w:min(40px,10vw);margin:6px 0 16px}.omir{text-align:center;font-size:52px;line-height:1.1;color:var(--gold);margin:4px 0 14px}
+.tt p.hint{display:table;margin:10px auto 0;padding:3px 12px;border-radius:6px;background:#0a2a1ed9;font-size:clamp(13px,3.6vw,17px);color:var(--gold);text-shadow:none}
