@@ -71,7 +71,7 @@ const UI = (() => {
   }
   // Xの投稿画面を、文章とリンクとハッシュタグが入った状態で開く(画像は付けられないので、リンクの紹介画像が出る)
   const X = { label: 'Xに 投稿する', sub: '文章とリンクが 入った状態で開く' };
-  const toX = text => STAT.hit('post') || window.open('https://x.com/intent/tweet?' + Object.entries({ text: text + '\n', url: INFO.url, hashtags: INFO.tag }).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'), '_blank', 'noopener');
+  const toX = (text, url = INFO.url) => STAT.hit('post') || window.open('https://x.com/intent/tweet?' + Object.entries({ text: text + '\n', url, hashtags: INFO.tag }).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'), '_blank', 'noopener');
   const on = (b, f) => b.addEventListener('click', e => { e.stopPropagation(); f(b); });
   const cardImg = (url, alt) => `<p>絵を 長押しすると、保存や共有ができます。</p><img class="cardimg" src="${url}" alt="${alt}">`;
   // t.dataset.copy があれば、見えている文字の代わりに それをコピーする

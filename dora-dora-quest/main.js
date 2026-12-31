@@ -406,8 +406,8 @@ const GAME = (() => {
   function title() {
     if (S && S.rta) { RTA.leave(); g.set.easy = easy0; } S = null; $('#sv').className = '';
     busy = true; $('#title').hidden = false; $('#hud').hidden = $('#pad').hidden = true; drawTitle(); SND.bgm('title'); const has = load(), m = $('#tmenu');
-    m.innerHTML = (has ? `<button class="btn" id="tc"><span>つづきから<small>${esc(about1(has))}</small></span></button>` : '') + '<button class="btn" id="tn">はじめから</button><button class="btn" id="ta">RTAモード</button><button class="btn" id="tk">セーブを読む</button><button class="btn sm" id="tr">このゲームについて</button>';
-    $('#tr').onclick = about; $('#ta').onclick = () => { SND.fx('ok'); rtaMenu(); };
+    m.innerHTML = (has ? `<button class="btn" id="tc"><span>つづきから<small>${esc(about1(has))}</small></span></button>` : '') + '<button class="btn" id="tn">はじめから</button><button class="btn" id="to">配牌おみくじ</button><button class="btn" id="ta">RTAモード</button><button class="btn" id="tk">セーブを読む</button><button class="btn sm" id="tr">このゲームについて</button>';
+    $('#tr').onclick = about; $('#to').onclick = () => { SND.fx('ok'); omi(); }; $('#ta').onclick = () => { SND.fx('ok'); rtaMenu(); };
     if (has) $('#tc').onclick = () => { SND.fx('ok'); resume(load() || has); };
     $('#tn').onclick = async () => { SND.fx('ok'); if (has && await UI.pick('はじめから遊びますか?', [{ label: 'はじめから遊ぶ' }], { html: `<p>今のセーブ(${esc(about1(has))})は「ひとつ前のセーブ」として 1つだけ 残ります。</p>` }) !== 0) return; start(); };
     $('#tk').onclick = async () => {
@@ -416,12 +416,14 @@ const GAME = (() => {
       if (i === 1) await take(old);
     };
   }
+  async function omi() { if (await OMI.open()) $('#tn').click(); }
   const shown = () => { $('#title').hidden = true; $('#hud').hidden = $('#pad').hidden = false; };
   async function take(o) { // 別のセーブに入れかえる。今のセーブは ひとつ前として残す
     const has = load(); if (has && await UI.pick('このセーブで 続けますか?', [{ label: '続ける', sub: about1(o) }], { close: 'やめておく', html: `<p>今この端末にあるセーブ(${esc(about1(has))})は「ひとつ前のセーブ」に 残ります。</p>` }) !== 0) return;
     keepOld(); await resume(o); save(true);
   }
   async function linkIn() { // 続きのリンクで開いたとき
+    if (location.hash === '#omikuji') { history.replaceState(null, '', location.pathname + location.search); return omi(); }
     if (!/^#s=/.test(location.hash)) return; const o = fromCode(location.href); history.replaceState(null, '', location.pathname + location.search);
     if (!o) return UI.say('続きのリンクを 読みとれませんでした。\nリンクが 途中で切れていないか 確かめてください。');
     const has = load(); if (has) return take(o); if (await UI.pick('続きから 遊びますか?', [{ label: '続ける', sub: about1(o) }], { close: 'やめておく' }) === 0) { await resume(o); save(true); }
